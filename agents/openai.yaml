@@ -1,4 +1,4 @@
 interface:
-  display_name: "Skill Retrospective"
-  short_description: "Assess reusable skill and script candidates"
-  default_prompt: "Use $skill-retrospective to assess whether this completed task should improve a skill or script."
+  display_name: "Workflow Saver"
+  short_description: "Turn recurring work into reusable automation"
+  default_prompt: "Use $workflow-saver to silently screen this completed task for one safe, reusable automation suggestion."

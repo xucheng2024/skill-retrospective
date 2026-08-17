@@ -1,44 +1,40 @@
 ---
-name: skill-retrospective
-description: Assess a completed engineering, debugging, research, or operational task for reusable automation. Use after a meaningful task when Codex should decide whether existing global or project skills/scripts can be improved, or whether to propose a new project or global skill without automatically changing installed capabilities.
+name: workflow-saver
+description: Turn repeated completed work into one safe, reusable automation suggestion. Use after implementation, debugging, UAT, migration, research, or operational work when current-task evidence indicates an existing skill should improve or a project skill, global skill, or deterministic script may reduce repeated context and effort. Do not use for ordinary questions, clarifications, or unfinished work.
 ---
 
-# Skill Retrospective
+# Workflow Saver
 
-Assess completed work only. Keep the review small, evidence-based, and opt-in for changes.
+Perform a best-effort, current-context-only review. This Skill does not register a product task-end hook, create UI controls, or persist memory.
 
-When a global post-task rule invokes this skill, run it once immediately before the final handoff. Use only evidence visible in the current conversation; do not create persistent task records unless the user explicitly requests them.
+## Silent screening
 
-## Workflow
+Run at most once after a completed material task. Do not run scripts, scan the repository, read Git status, or add tool calls solely for this review.
 
-1. Run only after a task produced a confirmed result, a repeated friction point, or a reusable artifact. Skip greetings, single-answer questions, and unfinished work.
-2. State the task outcome, repeated evidence count, and any paths or commands reused. Do not infer repetition from one task.
-3. Run the assessor from the project root when a repository is available:
+Return `skip` silently unless current task evidence includes at least one of:
 
-```bash
-python "$CODEX_HOME/skills/skill-retrospective/scripts/assess_reuse.py" \
-  --root "$PWD" --task "<completed task summary>" --repeated-evidence <count>
-```
+- confirmed repeated debugging or migration repair;
+- a completed UAT flow with a reusable fixture, locator, or setup pattern;
+- a repeated deterministic command or error-prone manual operation;
+- an explicit user request to reuse, script, or extract the workflow.
 
-4. Read the decision before proposing anything:
+Require either two independent occurrences or one clearly error-prone deterministic operation. Do not infer repetition from a single ordinary code change.
 
-   - `skip`: report no action in the final handoff.
-   - `optimize-existing`: name the existing skill or script and propose a minimal, tested change.
-   - `propose-project-skill` or `propose-global-skill`: provide a short candidate design and ask for approval before creating it.
-   - `propose-script`: provide the deterministic workflow, inputs, outputs, and validation before creating it.
+## One candidate only
 
-5. Never automatically create, install, overwrite, or publish a skill. Treat generated material as a candidate until the user explicitly authorizes it.
+When the evidence passes screening, return exactly one short textual suggestion containing: the evidence, scope, target, minimal contents, focused validation, and a question asking for approval.
 
-## Decision rules
+- Improve an existing skill when it directly covers the evidenced workflow.
+- Suggest a project skill for repository-specific conventions, commands, architecture, or UAT flows.
+- Suggest a public skill only after evidence from at least two unrelated projects establishes portability and no project data is involved.
+- Suggest a script for deterministic repeated or clearly error-prone operations.
 
-- Prefer improving an existing skill when its name or description directly matches the task vocabulary.
-- Propose a script only for deterministic work that has recurred at least twice or is demonstrably error-prone.
-- Propose a project skill for repository-specific conventions, commands, architecture, or workflows.
-- Propose a global skill only when the workflow is portable, has no project secrets, and is useful across unrelated projects.
-- Require at least two independent occurrences before a new-skill proposal. One occurrence may only yield a note for later review.
-- Do not copy secrets, source dumps, proprietary data, raw logs, or user credentials into skills or scripts.
-- Keep successful proposals minimal: one clear trigger, a bounded workflow, and only the resources that eliminate repeated work.
+Never create, modify, install, publish, or externally share anything without explicit user approval. Do not mention a candidate after `skip`.
 
-## Candidate format
+## Privacy boundary
 
-For a non-skip result, report: recommendation, evidence, scope (project/global), target to improve or proposed name, smallest useful contents, and a focused validation command. Do not claim token savings without a measured comparison.
+Use only current conversation evidence. Do not persist or emit source code, task summaries, paths, logs, secrets, customer data, or raw commands. Do not claim guaranteed automatic invocation; global AGENTS rules are only a local best-effort fallback.
+
+## Manual assessor
+
+Use `scripts/assess_reuse.py --input -` only for explicit manual evaluation or tests. It accepts a strict, structured JSON signal document and is stateless; it never reads a repository or stores history.

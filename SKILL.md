@@ -36,7 +36,7 @@ Use this format, keeping it to four lines or fewer:
 ```text
 Workflow Saver: <confirmed repeated evidence>.
 Suggestion: <improve existing skill | project skill | public skill | script> — <target>.
-Minimal scope: <one concrete capability>; validate with <focused check>.
+Minimal scope: <one concrete capability>; expected result: <falsifiable outcome>; validate with <equivalent before/after check>.
 Should I create the candidate?
 ```
 

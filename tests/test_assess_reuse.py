@@ -6,7 +6,7 @@ from scripts.assess_reuse import _validate, assess
 
 
 def payload(**changes):
-    base = {"schema_version": 1, "completed": True, "material_output": True, "signals": [{"kind": "repeated_debugging", "count": 2, "confirmed": True}], "independent_occurrences": 2, "deterministic": False, "project_specific": True, "portable": False, "cross_project_occurrences": 0, "clear_benefit": ["error_reduction"], "existing_target": None, "settings": {}}
+    base = {"schema_version": 1, "completed": True, "material_output": True, "signals": [{"kind": "repeated_debugging", "count": 2, "confirmed": True}], "independent_occurrences": 2, "deterministic": False, "project_specific": True, "portable": False, "cross_project_occurrences": 0, "clear_benefit": ["error_reduction"], "error_prone": False, "existing_target": None, "settings": {}}
     return {**base, **changes}
 
 
@@ -57,3 +57,19 @@ class AssessReuseTests(unittest.TestCase):
     def test_free_text_and_paths_are_rejected(self):
         with self.assertRaises(ValueError):
             _validate({**payload(), "task": "secret /private/customer.log"})
+
+    def test_project_specific_portable_work_never_becomes_global(self):
+        result = assess(payload(portable=True, cross_project_occurrences=2))
+        self.assertEqual(result["decision"], "propose-project-skill")
+
+    def test_inconsistent_or_boolean_counts_are_rejected(self):
+        with self.assertRaises(ValueError):
+            _validate(payload(independent_occurrences=3))
+        with self.assertRaises(ValueError):
+            _validate(payload(independent_occurrences=True))
+
+    def test_non_skip_requires_benefit_and_single_event_requires_error_prone(self):
+        self.assertEqual(assess(payload(clear_benefit=[]))["decision"], "skip")
+        single = payload(signals=[{"kind": "migration_repair", "count": 1, "confirmed": True}], independent_occurrences=1, deterministic=True)
+        self.assertEqual(assess(single)["decision"], "skip")
+        self.assertEqual(assess({**single, "error_prone": True})["decision"], "propose-script")

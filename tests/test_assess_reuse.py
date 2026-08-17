@@ -6,19 +6,19 @@ from scripts.assess_reuse import _validate, assess
 
 
 def payload(**changes):
-    base = {"schema_version": 1, "completed": True, "material_output": True, "signals": [{"kind": "repeated_debugging", "count": 2, "confirmed": True}], "independent_occurrences": 2, "deterministic": False, "project_specific": True, "portable": False, "cross_project_occurrences": 0, "clear_benefit": ["error_reduction"], "error_prone": False, "existing_target": None, "settings": {}}
+    base = {"schema_version": 2, "completed": True, "material_output": True, "signals": [{"kind": "repeated_debugging", "count": 2, "confirmed": True}], "occurrence_keys": ["run-1", "run-2"], "deterministic": False, "project_specific": True, "portable": False, "cross_project_occurrences": 0, "clear_benefit": ["error_reduction"], "error_prone": False, "candidate": {"key": "candidate-1", "status": "new"}, "discovery": {"performed": True, "equivalent_exists": False, "existing_target": None, "target_kind": None, "dependency_count": 1, "touches_shared_config": False}, "settings": {}}
     return {**base, **changes}
 
 
 class AssessReuseTests(unittest.TestCase):
     def test_scenario_matrix(self):
         scenarios = [
-            ("ordinary_code_change", payload(signals=[{"kind": "code_change", "count": 1, "confirmed": True}], independent_occurrences=1), "skip"),
+            ("ordinary_code_change", payload(signals=[{"kind": "code_change", "count": 1, "confirmed": True}], occurrence_keys=["run-1"]), "skip"),
             ("repeated_debugging", payload(), "propose-project-skill"),
             ("uat_fixture", payload(signals=[{"kind": "uat", "count": 2, "confirmed": True}]), "propose-project-skill"),
             ("migration_repair", payload(signals=[{"kind": "migration_repair", "count": 2, "confirmed": True}], deterministic=True), "propose-script"),
             ("repeated_command", payload(signals=[{"kind": "repeated_command", "count": 2, "confirmed": True}], deterministic=True), "propose-script"),
-            ("existing_skill", payload(existing_target="workflow-saver"), "optimize-existing"),
+            ("existing_skill", payload(discovery={"performed": True, "equivalent_exists": True, "existing_target": "plugin:workflow-saver/v2", "target_kind": "skill", "dependency_count": 2, "touches_shared_config": True}), "optimize-existing"),
             ("portable_cross_project", payload(project_specific=False, portable=True, cross_project_occurrences=2), "propose-global-skill"),
             ("project_only_blocks_global", payload(project_specific=False, portable=True, cross_project_occurrences=2, settings={"project_only": True}), "skip"),
         ]
@@ -28,10 +28,10 @@ class AssessReuseTests(unittest.TestCase):
 
     def test_incomplete_and_single_event_skip(self):
         self.assertEqual(assess(payload(completed=False))["decision"], "skip")
-        self.assertEqual(assess(payload(independent_occurrences=1, deterministic=False))["decision"], "skip")
+        self.assertEqual(assess(payload(occurrence_keys=["run-1"], signals=[{"kind": "repeated_debugging", "count": 1, "confirmed": True}], deterministic=False))["decision"], "skip")
 
     def test_existing_target_wins(self):
-        result = assess(payload(existing_target="uat-browser"))
+        result = assess(payload(discovery={"performed": True, "equivalent_exists": True, "existing_target": "uat-browser", "target_kind": "skill", "dependency_count": 0, "touches_shared_config": False}))
         self.assertEqual(result["decision"], "optimize-existing")
         self.assertNotIn("task", result)
         self.assertNotIn("root", result)
@@ -64,12 +64,49 @@ class AssessReuseTests(unittest.TestCase):
 
     def test_inconsistent_or_boolean_counts_are_rejected(self):
         with self.assertRaises(ValueError):
-            _validate(payload(independent_occurrences=3))
+            _validate(payload(signals=[{"kind": "repeated_debugging", "count": 3, "confirmed": True}]))
         with self.assertRaises(ValueError):
-            _validate(payload(independent_occurrences=True))
+            _validate(payload(cross_project_occurrences=True))
 
     def test_non_skip_requires_benefit_and_single_event_requires_error_prone(self):
         self.assertEqual(assess(payload(clear_benefit=[]))["decision"], "skip")
-        single = payload(signals=[{"kind": "migration_repair", "count": 1, "confirmed": True}], independent_occurrences=1, deterministic=True)
+        single = payload(signals=[{"kind": "migration_repair", "count": 1, "confirmed": True}], occurrence_keys=["run-1"], deterministic=True)
         self.assertEqual(assess(single)["decision"], "skip")
         self.assertEqual(assess({**single, "error_prone": True})["decision"], "propose-script")
+
+    def test_positive_screen_requires_one_bounded_discovery(self):
+        result = assess(payload(discovery={"performed": False, "equivalent_exists": False, "existing_target": None, "target_kind": None, "dependency_count": 0, "touches_shared_config": False}))
+        self.assertEqual(result["decision"], "inspect-existing")
+        self.assertEqual(result["next_step"], "bounded_discovery")
+
+    def test_candidate_status_prevents_nagging_or_reasking(self):
+        for status in ("suggested", "created", "declined"):
+            with self.subTest(status=status):
+                self.assertEqual(assess(payload(candidate={"key": "candidate-1", "status": status}))["decision"], "skip")
+        approved = assess(payload(candidate={"key": "candidate-1", "status": "approved"}))
+        self.assertEqual(approved["next_step"], "create_without_reasking")
+
+    def test_occurrence_keys_must_be_unique(self):
+        with self.assertRaises(ValueError):
+            _validate(payload(occurrence_keys=["same-run", "same-run"]))
+
+    def test_scope_reports_dependencies_and_shared_config(self):
+        result = assess(payload(discovery={"performed": True, "equivalent_exists": False, "existing_target": None, "target_kind": None, "dependency_count": 3, "touches_shared_config": True}))
+        self.assertEqual(result["implementation_scope"], {"dependency_count": 3, "touches_shared_config": True})
+
+    def test_namespaced_targets_are_allowed_but_paths_are_not(self):
+        namespaced = payload(discovery={"performed": True, "equivalent_exists": True, "existing_target": "plugin:workflow-saver/v2", "target_kind": "skill", "dependency_count": 0, "touches_shared_config": False})
+        self.assertEqual(_validate(namespaced)["discovery"]["existing_target"], "plugin:workflow-saver/v2")
+        with self.assertRaises(ValueError):
+            _validate(payload(discovery={"performed": True, "equivalent_exists": True, "existing_target": "/private/customer", "target_kind": "skill", "dependency_count": 0, "touches_shared_config": False}))
+
+    def test_old_schema_and_unperformed_discovery_claims_are_rejected(self):
+        with self.assertRaises(ValueError):
+            _validate({**payload(), "schema_version": 1})
+        with self.assertRaises(ValueError):
+            _validate(payload(discovery={"performed": False, "equivalent_exists": False, "existing_target": None, "target_kind": None, "dependency_count": 1, "touches_shared_config": False}))
+
+    def test_approved_candidate_still_requires_discovery_first(self):
+        result = assess(payload(candidate={"key": "candidate-1", "status": "approved"}, discovery={"performed": False, "equivalent_exists": False, "existing_target": None, "target_kind": None, "dependency_count": 0, "touches_shared_config": False}))
+        self.assertEqual(result["decision"], "inspect-existing")
+        self.assertEqual(result["next_step"], "bounded_discovery")

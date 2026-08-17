@@ -1,4 +1,4 @@
 interface:
   display_name: "Workflow Saver"
-  short_description: "Turn recurring work into reusable automation"
-  default_prompt: "Use $workflow-saver to silently screen this completed task for one safe, reusable automation suggestion."
+  short_description: "Suggest deduplicated, scoped workflow automation"
+  default_prompt: "Use $workflow-saver to assess this completed work for one deduplicated, scope-aware automation candidate."

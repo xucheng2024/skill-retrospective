@@ -31,6 +31,17 @@ When the evidence passes screening, return exactly one short textual suggestion 
 
 Never create, modify, install, publish, or externally share anything without explicit user approval. Do not mention a candidate after `skip`.
 
+Use this format, keeping it to four lines or fewer:
+
+```text
+Workflow Saver: <confirmed repeated evidence>.
+Suggestion: <improve existing skill | project skill | public skill | script> — <target>.
+Minimal scope: <one concrete capability>; validate with <focused check>.
+Should I create the candidate?
+```
+
+Do not claim a numerical token saving unless an equivalent before/after measurement exists.
+
 ## Privacy boundary
 
 Use only current conversation evidence. Do not persist or emit source code, task summaries, paths, logs, secrets, customer data, or raw commands. Do not claim guaranteed automatic invocation; global AGENTS rules are only a local best-effort fallback.

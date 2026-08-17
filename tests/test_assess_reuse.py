@@ -11,6 +11,21 @@ def payload(**changes):
 
 
 class AssessReuseTests(unittest.TestCase):
+    def test_scenario_matrix(self):
+        scenarios = [
+            ("ordinary_code_change", payload(signals=[{"kind": "code_change", "count": 1, "confirmed": True}], independent_occurrences=1), "skip"),
+            ("repeated_debugging", payload(), "propose-project-skill"),
+            ("uat_fixture", payload(signals=[{"kind": "uat", "count": 2, "confirmed": True}]), "propose-project-skill"),
+            ("migration_repair", payload(signals=[{"kind": "migration_repair", "count": 2, "confirmed": True}], deterministic=True), "propose-script"),
+            ("repeated_command", payload(signals=[{"kind": "repeated_command", "count": 2, "confirmed": True}], deterministic=True), "propose-script"),
+            ("existing_skill", payload(existing_target="workflow-saver"), "optimize-existing"),
+            ("portable_cross_project", payload(project_specific=False, portable=True, cross_project_occurrences=2), "propose-global-skill"),
+            ("project_only_blocks_global", payload(project_specific=False, portable=True, cross_project_occurrences=2, settings={"project_only": True}), "skip"),
+        ]
+        for name, scenario, expected in scenarios:
+            with self.subTest(name=name):
+                self.assertEqual(assess(scenario)["decision"], expected)
+
     def test_incomplete_and_single_event_skip(self):
         self.assertEqual(assess(payload(completed=False))["decision"], "skip")
         self.assertEqual(assess(payload(independent_occurrences=1, deterministic=False))["decision"], "skip")

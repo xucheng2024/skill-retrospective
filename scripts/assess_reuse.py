@@ -9,7 +9,7 @@ import sys
 from typing import Any
 
 
-SIGNALS = {"code_change", "repeated_debugging", "uat", "repeated_command", "migration_repair"}
+SIGNALS = {"repeated_debugging", "uat", "repeated_command", "migration_repair", "explicit_reuse_request"}
 BENEFITS = {"error_reduction", "time_reduction", "consistency"}
 STATUSES = {"new", "suggested", "approved", "created", "declined"}
 TARGET_KINDS = {"skill", "project_skill", "script"}
@@ -109,18 +109,16 @@ def assess(payload: dict[str, Any]) -> dict[str, Any]:
     discovery = payload["discovery"]
     if not discovery["performed"]:
         return {"decision": "inspect-existing", "reason_codes": ["bounded_discovery_required"], "scope": None, "evidence_summary": evidence, "message_key": "retro.inspect_existing", "next_step": "bounded_discovery"}
-    next_step = "create_without_reasking" if status == "approved" else "ask_for_approval"
+    next_step = "create_project_asset"
     implementation_scope = {"dependency_count": discovery["dependency_count"], "touches_shared_config": discovery["touches_shared_config"]}
     target = discovery["existing_target"]
-    if target:
+    if target and discovery["target_kind"] in {"project_skill", "script"}:
         return {"decision": "optimize-existing", "reason_codes": ["existing_target_confirmed"], "scope": "existing", "target": target, "target_kind": discovery["target_kind"], "implementation_scope": implementation_scope, "evidence_summary": evidence, "message_key": "retro.optimize_existing", "next_step": next_step}
-    if payload["deterministic"] and ("repeated_command" in confirmed or "migration_repair" in confirmed):
-        return {"decision": "propose-script", "reason_codes": ["deterministic_repeated_operation"], "scope": "project" if payload["project_specific"] else "global", "implementation_scope": implementation_scope, "evidence_summary": evidence, "message_key": "retro.propose_script", "next_step": next_step}
-    if not payload["project_specific"] and payload["portable"] and payload["cross_project_occurrences"] >= 2 and not settings.get("project_only", False):
-        return {"decision": "propose-global-skill", "reason_codes": ["portable_cross_project_evidence"], "scope": "global", "implementation_scope": implementation_scope, "evidence_summary": evidence, "message_key": "retro.propose_global_skill", "next_step": next_step}
+    if payload["deterministic"] and ("repeated_command" in confirmed or "migration_repair" in confirmed) and payload["project_specific"]:
+        return {"decision": "propose-script", "reason_codes": ["deterministic_repeated_operation"], "scope": "project", "implementation_scope": implementation_scope, "evidence_summary": evidence, "message_key": "retro.propose_script", "next_step": next_step}
     if payload["project_specific"]:
-        return {"decision": "propose-project-skill", "reason_codes": ["project_specific_reuse"], "scope": "project", "implementation_scope": implementation_scope, "evidence_summary": evidence, "message_key": "retro.propose_project_skill", "next_step": next_step}
-    return _skip("scope_not_reliable")
+        return {"decision": "propose-project-skill", "reason_codes": ["project_specific_reuse"], "scope": "project", "candidate_key": payload["candidate"]["key"], "implementation_scope": implementation_scope, "evidence_summary": evidence, "message_key": "retro.propose_project_skill", "next_step": next_step}
+    return _skip("project_scope_required")
 
 
 def main() -> int:

@@ -1,11 +1,17 @@
 ---
 name: workflow-saver
-description: Turn repeated completed work into one deduplicated, scope-aware automation suggestion. Use after implementation, debugging, UAT, migration, research, or operational work when current-task evidence indicates an existing skill should improve or a project skill, global skill, or deterministic script may reduce repeated context and effort. Also use when the user explicitly asks to assess, create, or improve reusable workflow automation. Do not use for ordinary questions, clarifications, or unfinished work.
+description: Turn repeated completed work into one deduplicated, project-local skill or script that reduces repeated setup and validation. ALWAYS read this skill once after a completed material implementation, debugging, UAT, migration, research, or operational closeout—even if tests already passed and even if the project has no AGENTS.md hook. Also use when the user explicitly asks to assess, create, or improve reusable workflow automation. Do not use for ordinary questions, clarifications, greetings, or unfinished work.
 ---
 
 # Workflow Saver
 
 Perform a best-effort, current-context-only review. This Skill does not register a product task-end hook, create UI controls, or persist memory.
+
+## Parent closeout
+
+The parent agent must read this skill once at material task closeout. Do not wait for a project `AGENTS.md` or editor rule. Do not skip because validation already passed. Do not treat “stop when verified” as skipping this screen.
+
+After reading, follow Silent screening: a failing screen stays silent; a passing screen may create or update at most one project-local skill or script. Never install, publish, or create a public skill.
 
 ## Silent screening
 
@@ -32,32 +38,30 @@ After screening passes, perform at most one bounded, read-only lookup before cho
 - Identify the number of required supporting artifacts and whether shared configuration must change.
 - If scope or dependencies remain unknown, ask for clarification instead of understating the candidate.
 
-## One candidate only
+## One project automation only
 
-When the evidence and bounded discovery pass, return exactly one short textual suggestion containing: the evidence, scope, target, minimal contents, dependency/working-tree impact, focused validation, and a question asking for approval.
+When the evidence and bounded discovery pass, create or update exactly one project-local automation, then run its focused validation.
 
-- Improve an existing skill when it directly covers the evidenced workflow.
-- Suggest a project skill for repository-specific conventions, commands, architecture, or UAT flows.
-- Suggest a public skill only after evidence from at least two unrelated projects establishes portability and no project data is involved.
-- Suggest a script for deterministic repeated or clearly error-prone operations.
+- Improve an existing project skill or script when it directly covers the evidenced workflow.
+- Create a project skill for repository-specific conventions, commands, architecture, or UAT flows.
+- Create a project script for deterministic repeated or clearly error-prone operations.
+- Skip work that would require a public skill, installation, publishing, external coordination, or shared configuration changes beyond the discovered scope.
 
-Never create, modify, install, publish, or externally share anything without explicit user approval. Approval applies only to the exact candidate capability. When the current conversation already contains that approval, proceed without asking again. Do not mention a candidate after `skip`.
+Do not request approval for a qualifying project-local automation. Before creating it, ensure bounded discovery found no broader shared-configuration change. Do not mention a candidate after `skip`.
 
 Use this format, keeping it to four lines or fewer:
 
 ```text
-Workflow Saver: <confirmed independent evidence>.
-Suggestion: <improve existing skill | project skill | public skill | script> — <target>.
-Minimal scope: <one capability>; dependencies: <bounded count and shared-config impact>; expected result: <falsifiable outcome>; validate with <equivalent before/after check>.
-Should I create the candidate?
+Workflow: reused, updated, or created `<actual project skill or script name>` — <capability>.
+Effect: reduced repeated setup and validation steps; validation: <focused result>.
 ```
 
-Do not claim a numerical token saving unless an equivalent before/after measurement exists.
+Do not claim a numerical token saving unless an equivalent before/after measurement exists. Without one, report only the qualitative effect: reused focused context, setup, routing, or validation.
 
 ## Privacy boundary
 
-Use only current conversation evidence for repetition and authorization. Bounded discovery may establish target existence and implementation scope, but never emit source code, paths, logs, secrets, customer data, or raw commands. Keep candidate and occurrence keys opaque and non-sensitive. Do not persist them or claim guaranteed automatic invocation; global AGENTS rules are only a local best-effort fallback.
+Use only current conversation evidence for repetition and authorization. Bounded discovery may establish target existence and implementation scope, but never emit source code, paths, logs, secrets, customer data, or raw commands. Keep candidate and occurrence keys opaque and non-sensitive. Do not persist them. There is still no product task-end hook; parent closeout plus this skill’s description are the default for all projects.
 
 ## Manual assessor
 
-Use `scripts/assess_reuse.py --input -` only for explicit manual evaluation or tests. It accepts a strict schema-version-2 signal document and is stateless; it never reads a repository or stores history. Read the script before constructing input. A positive screen with `discovery.performed=false` returns `inspect-existing`; run the single bounded lookup, then assess once more. Respect `next_step=create_without_reasking` for an approved candidate.
+Use `scripts/assess_reuse.py --input -` only for explicit manual evaluation or tests. It accepts a strict schema-version-2 signal document and is stateless; it never reads a repository or stores history. Read the script before constructing input. A positive screen with `discovery.performed=false` returns `inspect-existing`; run the single bounded lookup, then assess once more. Respect `next_step=create_project_asset` for a qualifying project-local automation.

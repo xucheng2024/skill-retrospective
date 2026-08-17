@@ -1,0 +1,4 @@
+interface:
+  display_name: "Skill Retrospective"
+  short_description: "Assess reusable skill and script candidates"
+  default_prompt: "Use $skill-retrospective to assess whether this completed task should improve a skill or script."

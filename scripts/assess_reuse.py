@@ -15,13 +15,13 @@ STATUSES = {"new", "suggested", "approved", "created", "declined"}
 TARGET_KINDS = {"skill", "project_skill", "script"}
 TOP_LEVEL = {
     "schema_version", "completed", "material_output", "signals", "occurrence_keys",
-    "deterministic", "project_specific", "portable", "cross_project_occurrences",
-    "clear_benefit", "error_prone", "candidate", "discovery", "settings",
+    "deterministic", "project_specific", "clear_benefit", "error_prone", "candidate",
+    "discovery", "settings",
 }
 
 
 def _skip(*codes: str) -> dict[str, Any]:
-    return {"decision": "skip", "reason_codes": list(codes), "scope": None, "evidence_summary": {}, "message_key": None, "next_step": "none"}
+    return {"decision": "skip", "reason_codes": list(codes), "scope": None, "evidence_summary": {}, "next_step": "none"}
 
 
 def _identifier(value: object, *, maximum: int = 128) -> bool:
@@ -35,11 +35,9 @@ def _identifier(value: object, *, maximum: int = 128) -> bool:
 def _validate(payload: object) -> dict[str, Any]:
     if not isinstance(payload, dict) or set(payload) - TOP_LEVEL or payload.get("schema_version") != 2:
         raise ValueError("invalid_schema")
-    required_bools = ("completed", "material_output", "deterministic", "project_specific", "portable", "error_prone")
+    required_bools = ("completed", "material_output", "deterministic", "project_specific", "error_prone")
     if not all(isinstance(payload.get(name), bool) for name in required_bools):
         raise ValueError("invalid_boolean")
-    if type(payload.get("cross_project_occurrences")) is not int or payload["cross_project_occurrences"] < 0:
-        raise ValueError("invalid_count")
     signals = payload.get("signals")
     if not isinstance(signals, list) or not all(isinstance(item, dict) and set(item) == {"kind", "count", "confirmed"} and item["kind"] in SIGNALS and isinstance(item["count"], int) and item["count"] >= 0 and isinstance(item["confirmed"], bool) for item in signals):
         raise ValueError("invalid_signals")
@@ -50,8 +48,6 @@ def _validate(payload: object) -> dict[str, Any]:
         raise ValueError("duplicate_occurrence_keys")
     if any(item["count"] > len(occurrence_keys) for item in signals if item["confirmed"]):
         raise ValueError("inconsistent_repeat_evidence")
-    if payload["cross_project_occurrences"] > len(occurrence_keys):
-        raise ValueError("inconsistent_cross_project_evidence")
     benefits = payload.get("clear_benefit", [])
     if not isinstance(benefits, list) or not all(item in BENEFITS for item in benefits):
         raise ValueError("invalid_benefit")
@@ -81,7 +77,7 @@ def _validate(payload: object) -> dict[str, Any]:
     if not discovery["performed"] and (target is not None or discovery["dependency_count"] != 0 or discovery["touches_shared_config"]):
         raise ValueError("discovery_not_performed")
     settings = payload.get("settings", {})
-    if not isinstance(settings, dict) or set(settings) - {"suggestions_enabled", "project_only"} or not all(isinstance(value, bool) for value in settings.values()):
+    if not isinstance(settings, dict) or set(settings) - {"suggestions_enabled"} or not all(isinstance(value, bool) for value in settings.values()):
         raise ValueError("invalid_settings")
     return payload
 
@@ -108,16 +104,21 @@ def assess(payload: dict[str, Any]) -> dict[str, Any]:
     evidence = {"signals": sorted(confirmed), "independent_occurrences": independent_occurrences, "clear_benefit": sorted(payload.get("clear_benefit", []))}
     discovery = payload["discovery"]
     if not discovery["performed"]:
-        return {"decision": "inspect-existing", "reason_codes": ["bounded_discovery_required"], "scope": None, "evidence_summary": evidence, "message_key": "retro.inspect_existing", "next_step": "bounded_discovery"}
-    next_step = "create_project_asset"
-    implementation_scope = {"dependency_count": discovery["dependency_count"], "touches_shared_config": discovery["touches_shared_config"]}
+        return {"decision": "inspect-existing", "reason_codes": ["bounded_discovery_required"], "scope": None, "evidence_summary": evidence, "next_step": "bounded_discovery"}
+    if discovery["touches_shared_config"]:
+        return _skip("shared_config_out_of_scope")
     target = discovery["existing_target"]
-    if target and discovery["target_kind"] in {"project_skill", "script"}:
-        return {"decision": "optimize-existing", "reason_codes": ["existing_target_confirmed"], "scope": "existing", "target": target, "target_kind": discovery["target_kind"], "implementation_scope": implementation_scope, "evidence_summary": evidence, "message_key": "retro.optimize_existing", "next_step": next_step}
+    target_kind = discovery["target_kind"]
+    if target and target_kind == "skill":
+        return _skip("equivalent_public_skill")
+    next_step = "create_project_asset"
+    implementation_scope = {"dependency_count": discovery["dependency_count"], "touches_shared_config": False}
+    if target and target_kind in {"project_skill", "script"}:
+        return {"decision": "optimize-existing", "reason_codes": ["existing_target_confirmed"], "scope": "existing", "target": target, "target_kind": target_kind, "implementation_scope": implementation_scope, "evidence_summary": evidence, "next_step": next_step}
     if payload["deterministic"] and ("repeated_command" in confirmed or "migration_repair" in confirmed) and payload["project_specific"]:
-        return {"decision": "propose-script", "reason_codes": ["deterministic_repeated_operation"], "scope": "project", "implementation_scope": implementation_scope, "evidence_summary": evidence, "message_key": "retro.propose_script", "next_step": next_step}
+        return {"decision": "propose-script", "reason_codes": ["deterministic_repeated_operation"], "scope": "project", "implementation_scope": implementation_scope, "evidence_summary": evidence, "next_step": next_step}
     if payload["project_specific"]:
-        return {"decision": "propose-project-skill", "reason_codes": ["project_specific_reuse"], "scope": "project", "candidate_key": payload["candidate"]["key"], "implementation_scope": implementation_scope, "evidence_summary": evidence, "message_key": "retro.propose_project_skill", "next_step": next_step}
+        return {"decision": "propose-project-skill", "reason_codes": ["project_specific_reuse"], "scope": "project", "candidate_key": payload["candidate"]["key"], "implementation_scope": implementation_scope, "evidence_summary": evidence, "next_step": next_step}
     return _skip("project_scope_required")
 
 
